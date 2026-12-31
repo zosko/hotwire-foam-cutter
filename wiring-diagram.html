@@ -1,0 +1,528 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0"><title>Foam cutter wiring</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Wiring diagrams for a four-motor hot wire foam cutter built on an Arduino Mega with a RAMPS 1.4 board: power inputs, DRV8825 drivers, stepper motor coils, endstop switches, hot wire and fan. Each part has its own drawing, plus a pin table and a power-on order. Looks like a technical connection diagram; also called a wiring guide or schematic.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=IBM+Plex+Mono:wght@400&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  /* Layout: one column of sections; each section is a heading, one drawing in a scrollable panel, then plain notes. */
+  :root {
+    --bg: #f2f3ef;          /* paper, slightly green */
+    --panel: #fbfbf9;
+    --soft: #e4e7e1;
+    --fg: #1c2321;
+    --muted: #5c6661;
+    --line: #c5ccc6;
+    --pos: #d03a2a;         /* + power */
+    --gnd: #2a322f;         /* ground, the "black" wire */
+    --sig: #2461c8;         /* switch signal */
+    --ma: #d68a0a;          /* motor coil A */
+    --mb: #0e8a79;          /* motor coil B */
+    --heat: #e1601a;        /* hot wire */
+    --ok: #13803f;
+    --bad: #c42828;
+    --callout: #fff1d6;
+    --callout-fg: #6a3f00;
+    --callout-line: #efc36d;
+    --font-display: "Space Grotesk", "Inter", system-ui, sans-serif;
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121716; --panel: #192120; --soft: #232d2b; --fg: #e5eae7; --muted: #98a59f; --line: #34413d;
+      --pos: #f06a5a; --gnd: #cdd7d2; --sig: #6fa3ff; --ma: #f2ab35; --mb: #3cc6b0; --heat: #ff8d4d;
+      --ok: #3ccf79; --bad: #ff6b6b; --callout: #3a2d10; --callout-fg: #f3d08a; --callout-line: #6b5420;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121716; --panel: #192120; --soft: #232d2b; --fg: #e5eae7; --muted: #98a59f; --line: #34413d;
+    --pos: #f06a5a; --gnd: #cdd7d2; --sig: #6fa3ff; --ma: #f2ab35; --mb: #3cc6b0; --heat: #ff8d4d;
+    --ok: #3ccf79; --bad: #ff6b6b; --callout: #3a2d10; --callout-fg: #f3d08a; --callout-line: #6b5420;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-body);
+    padding-block: 28px 56px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { max-width: 1040px; margin: 0 auto; display: grid; gap: 44px; }
+  header { display: grid; gap: 10px; }
+  .eyebrow { font: 600 11.5px var(--font-body); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  h1 { font: 700 clamp(28px, 5vw, 40px)/1.1 var(--font-display); margin: 0; text-wrap: balance; }
+  h2 { font: 700 22px/1.2 var(--font-display); margin: 0 0 12px; text-wrap: balance; }
+  p, li { max-width: 68ch; }
+  p { margin: 0 0 10px; }
+  .lede { color: var(--muted); max-width: 62ch; margin: 0; }
+  .callout { background: var(--callout); color: var(--callout-fg); border: 1px solid var(--callout-line); border-radius: 10px; padding: 12px 14px; max-width: 76ch; }
+  section { min-width: 0; }
+  .fig { margin: 0 0 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+  .fig svg { display: block; width: 100%; height: auto; }
+  .fig svg.wide { min-width: 900px; }
+  .fig svg.mid { min-width: 760px; }
+  figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; max-width: 80ch; }
+  ul, ol { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+  code, .mono { font-family: var(--font-mono); font-size: 13px; }
+  a { color: var(--sig); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+  .legend li { display: flex; align-items: center; gap: 8px; max-width: none; }
+  .legend i { display: inline-block; width: 26px; height: 0; border-top: 3px solid; border-radius: 2px; }
+  .tablewrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; }
+  th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font: 600 11.5px var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  td.mono { font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: 0; }
+
+  /* Drawing styles (used by the inline SVGs) */
+  svg text { font-family: var(--font-body); }
+  .bx  { fill: var(--panel); stroke: var(--line); stroke-width: 1.6; }
+  .bxs { fill: var(--soft);  stroke: var(--line); stroke-width: 1.6; }
+  .t   { fill: var(--fg); font: 600 13px var(--font-body); }
+  .t2  { fill: var(--muted); font: 400 11.5px var(--font-body); }
+  .tm  { fill: var(--muted); font: 400 11px var(--font-mono); }
+  .tl  { fill: var(--muted); font: 600 10.5px var(--font-body); letter-spacing: .1em; }
+  .pt  { fill: var(--fg); font: 700 15px var(--font-body); }
+  .pt.pp { fill: var(--pos); }
+  .t.bad { fill: var(--bad); }
+  .ok  { fill: var(--ok); font: 600 12px var(--font-body); }
+  .w   { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .pos { stroke: var(--pos); }
+  .gnd { stroke: var(--gnd); }
+  .sig { stroke: var(--sig); }
+  .ma  { stroke: var(--ma); }
+  .mb  { stroke: var(--mb); }
+  .heat { stroke: var(--heat); }
+  .usb { stroke: var(--muted); stroke-dasharray: 6 5; stroke-width: 2; }
+  .glow { stroke: var(--heat); stroke-width: 12; opacity: .22; stroke-linecap: round; }
+  .dpos { fill: var(--pos); }
+  .scr { fill: var(--soft); stroke: var(--muted); stroke-width: 1.6; }
+  .scr.pos { stroke: var(--pos); } .scr.gnd { stroke: var(--gnd); }
+  .tab { fill: var(--soft); stroke: var(--muted); stroke-width: 1.5; }
+  .fsig { fill: var(--sig); } .fgnd { fill: var(--gnd); }
+  .spos { fill: none; stroke: var(--pos); stroke-width: 2; }
+  .xbad { stroke: var(--bad); stroke-width: 3; stroke-linecap: round; }
+  .sw { fill: var(--soft); stroke: var(--ok); stroke-width: 2.5; }
+  .lead { stroke: var(--muted); stroke-width: 1.2; }
+  .clamp { fill: var(--soft); stroke: var(--muted); stroke-width: 1.5; }
+  .blade { fill: var(--soft); stroke: var(--muted); stroke-width: 1.5; }
+  .dim { stroke: var(--muted); color: var(--muted); stroke-width: 1.5; fill: none; }
+  .brk { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+  .pin { fill: var(--muted); }
+  .je { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+  .jf { fill: var(--fg); stroke: var(--fg); stroke-width: 1.5; }
+  .hl { fill: none; stroke: var(--ok); stroke-width: 2; }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">Wiring guide</span>
+    <h1>Foam cutter wiring</h1>
+    <p class="lede">Arduino Mega with a RAMPS 1.4 board, four DRV8825 drivers, one hot wire and one fan. Pins match the firmware (<code>foamcutter.ino</code>, v4).</p>
+    <div class="callout"><strong>Wire with all power off.</strong> The RAMPS board has no reverse-polarity protection, and a driver plugged in the wrong way round is destroyed when power comes on.</div>
+  </header>
+
+  <section>
+    <h2>The whole machine</h2>
+    <figure class="fig" style="margin-bottom:0">
+      <svg class="wide" viewBox="0 0 1000 650" role="img" aria-label="Connection diagram: the 12 volt supply feeds the 5A and 11A power inputs of the RAMPS board. The four stepper drivers go to the four motors, the four endstop headers to the four switches, D8 to the hot wire and D9 to the fan. The Mega connects to the PC by USB.">
+<rect class="bxs" x="330" y="10" width="410" height="630" rx="10"/>
+<text class="t" x="560" y="28">RAMPS 1.4 + Mega</text>
+
+<rect class="bx" x="20" y="14" width="130" height="64" rx="6"/>
+<text class="t" x="85" y="42" text-anchor="middle">12 V supply</text>
+<text class="t2" x="85" y="60" text-anchor="middle">10 A or more</text>
+<text class="pt" x="160" y="24" fill="currentColor">−</text>
+<text class="pt pp" x="160" y="54">+</text>
+
+<polyline class="w gnd" points="150,30 397,30 397,108"/>
+<polyline class="w pos" points="150,60 180,60"/>
+<rect class="bx" x="180" y="52" width="44" height="16" rx="3"/>
+<line class="w pos" x1="192" y1="60" x2="212" y2="60" stroke-width="1.5"/>
+<text class="t2" x="202" y="86" text-anchor="middle">15 A fuse</text>
+<polyline class="w pos" points="224,60 258,60"/>
+<circle class="dpos" cx="262" cy="60" r="4"/>
+<circle class="dpos" cx="312" cy="60" r="4"/>
+<line class="w pos" x1="262" y1="60" x2="306" y2="43" stroke-width="2.5"/>
+<text class="t2" x="287" y="86" text-anchor="middle">switch</text>
+<polyline class="w pos" points="316,60 365,60 365,108"/>
+
+<rect class="bx" x="345" y="90" width="185" height="50" rx="5"/>
+<text class="t" x="420" y="110">5A input</text>
+<text class="t2" x="420" y="126">motors, fan, logic</text>
+<circle class="scr pos" cx="365" cy="118" r="10"/><text class="t2" x="365" y="122" text-anchor="middle">+</text>
+<circle class="scr gnd" cx="397" cy="118" r="10"/><text class="t2" x="397" y="122" text-anchor="middle">−</text>
+
+<line class="w pos" x1="365" y1="128" x2="365" y2="188"/>
+<line class="w gnd" x1="397" y1="128" x2="397" y2="188"/>
+<text class="tm" x="420" y="162">jumper wires</text>
+
+<rect class="bx" x="345" y="170" width="185" height="50" rx="5"/>
+<text class="t" x="420" y="190">11A input</text>
+<text class="t2" x="420" y="206">hot wire only</text>
+<circle class="scr pos" cx="365" cy="198" r="10"/><text class="t2" x="365" y="202" text-anchor="middle">+</text>
+<circle class="scr gnd" cx="397" cy="198" r="10"/><text class="t2" x="397" y="202" text-anchor="middle">−</text>
+
+<text class="tl" x="560" y="48">STEPPER DRIVERS</text>
+<text class="tl" x="560" y="298">ENDSTOP HEADERS</text>
+<text class="tl" x="560" y="530">POWER OUTPUTS</text>
+<rect class="bx" x="560" y="61" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="77">X driver</text>
+<text class="tm" x="572" y="92">STEP 54 · DIR 55</text>
+<rect class="bx" x="820" y="61" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="77">Left vertical</text>
+<text class="t2" x="832" y="92">stepper motor (LV)</text>
+<line class="w ma" x1="720" y1="77.5" x2="820" y2="77.5" stroke-width="2.4"/>
+<line class="w mb" x1="720" y1="82.5" x2="820" y2="82.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="71" text-anchor="middle">4 wires</text>
+<rect class="bx" x="560" y="115" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="131">Y driver</text>
+<text class="tm" x="572" y="146">STEP 60 · DIR 61</text>
+<rect class="bx" x="820" y="115" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="131">Left horizontal</text>
+<text class="t2" x="832" y="146">stepper motor (LH)</text>
+<line class="w ma" x1="720" y1="131.5" x2="820" y2="131.5" stroke-width="2.4"/>
+<line class="w mb" x1="720" y1="136.5" x2="820" y2="136.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="125" text-anchor="middle">4 wires</text>
+<rect class="bx" x="560" y="169" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="185">Z driver</text>
+<text class="tm" x="572" y="200">STEP 46 · DIR 48</text>
+<rect class="bx" x="820" y="169" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="185">Right vertical</text>
+<text class="t2" x="832" y="200">stepper motor (RV)</text>
+<line class="w ma" x1="720" y1="185.5" x2="820" y2="185.5" stroke-width="2.4"/>
+<line class="w mb" x1="720" y1="190.5" x2="820" y2="190.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="179" text-anchor="middle">4 wires</text>
+<rect class="bx" x="560" y="223" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="239">E0 driver</text>
+<text class="tm" x="572" y="254">STEP 26 · DIR 28</text>
+<rect class="bx" x="820" y="223" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="239">Right horizontal</text>
+<text class="t2" x="832" y="254">stepper motor (RH)</text>
+<line class="w ma" x1="720" y1="239.5" x2="820" y2="239.5" stroke-width="2.4"/>
+<line class="w mb" x1="720" y1="244.5" x2="820" y2="244.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="233" text-anchor="middle">4 wires</text>
+<rect class="bx" x="560" y="311" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="327">X-MIN</text>
+<text class="tm" x="572" y="342">pin 3</text>
+<rect class="bx" x="820" y="311" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="327">Left vertical</text>
+<text class="t2" x="832" y="342">switch, bottom end</text>
+<line class="w sig" x1="720" y1="327.5" x2="820" y2="327.5" stroke-width="2.4"/>
+<line class="w gnd" x1="720" y1="332.5" x2="820" y2="332.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="321" text-anchor="middle">2 wires</text>
+<rect class="bx" x="560" y="365" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="381">Y-MIN</text>
+<text class="tm" x="572" y="396">pin 14</text>
+<rect class="bx" x="820" y="365" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="381">Left horizontal</text>
+<text class="t2" x="832" y="396">switch, back end</text>
+<line class="w sig" x1="720" y1="381.5" x2="820" y2="381.5" stroke-width="2.4"/>
+<line class="w gnd" x1="720" y1="386.5" x2="820" y2="386.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="375" text-anchor="middle">2 wires</text>
+<rect class="bx" x="560" y="419" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="435">Z-MIN</text>
+<text class="tm" x="572" y="450">pin 18</text>
+<rect class="bx" x="820" y="419" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="435">Right vertical</text>
+<text class="t2" x="832" y="450">switch, bottom end</text>
+<line class="w sig" x1="720" y1="435.5" x2="820" y2="435.5" stroke-width="2.4"/>
+<line class="w gnd" x1="720" y1="440.5" x2="820" y2="440.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="429" text-anchor="middle">2 wires</text>
+<rect class="bx" x="560" y="473" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="489">Y-MAX</text>
+<text class="tm" x="572" y="504">pin 15</text>
+<rect class="bx" x="820" y="473" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="489">Right horizontal</text>
+<text class="t2" x="832" y="504">switch, back end</text>
+<line class="w sig" x1="720" y1="489.5" x2="820" y2="489.5" stroke-width="2.4"/>
+<line class="w gnd" x1="720" y1="494.5" x2="820" y2="494.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="483" text-anchor="middle">2 wires</text>
+<rect class="bx" x="560" y="543" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="559">D8 HEATED BED</text>
+<text class="tm" x="572" y="574">pin 8 · PWM</text>
+<rect class="bx" x="820" y="543" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="559">Hot wire</text>
+<text class="t2" x="832" y="574">nichrome, thick cable</text>
+<line class="w heat" x1="720" y1="562" x2="820" y2="562" stroke-width="6"/>
+<text class="t2" x="770" y="553" text-anchor="middle">thick cable</text>
+<rect class="bx" x="560" y="597" width="160" height="38" rx="5"/>
+<text class="t" x="572" y="613">D9 FAN</text>
+<text class="tm" x="572" y="628">pin 9 · PWM</text>
+<rect class="bx" x="820" y="597" width="160" height="38" rx="5"/>
+<text class="t" x="832" y="613">Fan</text>
+<text class="t2" x="832" y="628">12 V, red lead = +</text>
+<line class="w pos" x1="720" y1="613.5" x2="820" y2="613.5" stroke-width="2.4"/>
+<line class="w gnd" x1="720" y1="618.5" x2="820" y2="618.5" stroke-width="2.4"/>
+<text class="t2" x="770" y="607" text-anchor="middle">red +, black −</text>
+
+<rect class="bx" x="20" y="548" width="130" height="44" rx="6"/>
+<text class="t" x="85" y="567" text-anchor="middle">PC</text>
+<text class="t2" x="85" y="583" text-anchor="middle">Chrome browser</text>
+<line class="w usb" x1="150" y1="570" x2="345" y2="570"/>
+<text class="t2" x="248" y="562" text-anchor="middle">USB cable</text>
+<rect class="bx" x="345" y="548" width="185" height="44" rx="5"/>
+<text class="t" x="357" y="567">Arduino Mega</text>
+<text class="t2" x="357" y="583">USB port</text>
+</svg>
+    </figure>
+    <figcaption style="color:var(--muted);font-size:13px;margin:8px 0 0;max-width:80ch">Each RAMPS output goes to one part. The drawing shows what connects to what, not where the sockets sit on the board, so follow the names printed on your board.</figcaption>
+    <ul class="legend">
+      <li><i style="border-color:var(--pos)"></i>+ power</li>
+      <li><i style="border-color:var(--gnd)"></i>ground</li>
+      <li><i style="border-color:var(--sig)"></i>switch signal</li>
+      <li><i style="border-color:var(--ma)"></i>motor coil A</li>
+      <li><i style="border-color:var(--mb)"></i>motor coil B</li>
+      <li><i style="border-color:var(--heat)"></i>hot wire</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Pin reference</h2>
+    <div class="tablewrap">
+      <table>
+        <tr><th>Part</th><th>RAMPS driver</th><th>STEP</th><th>DIR</th><th>EN</th><th>Switch header</th><th>Switch pin</th></tr>
+        <tr><td>Left vertical (LV)</td><td>X</td><td class="mono">54</td><td class="mono">55</td><td class="mono">38</td><td>X-MIN</td><td class="mono">3</td></tr>
+        <tr><td>Left horizontal (LH)</td><td>Y</td><td class="mono">60</td><td class="mono">61</td><td class="mono">56</td><td>Y-MIN</td><td class="mono">14</td></tr>
+        <tr><td>Right vertical (RV)</td><td>Z</td><td class="mono">46</td><td class="mono">48</td><td class="mono">62</td><td>Z-MIN</td><td class="mono">18</td></tr>
+        <tr><td>Right horizontal (RH)</td><td>E0</td><td class="mono">26</td><td class="mono">28</td><td class="mono">24</td><td>Y-MAX</td><td class="mono">15</td></tr>
+        <tr><td>Hot wire</td><td colspan="5">D8 HEATED BED, pin 8, PWM</td><td></td></tr>
+        <tr><td>Fan</td><td colspan="5">D9 FAN, pin 9, PWM</td><td></td></tr>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>Power</h2>
+    <ul>
+      <li>Supply + goes to the + screw of the <strong>5A</strong> terminal and supply − to the − screw. Two short jumper wires carry the same power on to the <strong>11A</strong> terminal. That input feeds only the hot wire output.</li>
+      <li>Put a fuse of about 15 A and a switch in the + lead, close to the supply. The board's own fuses are resettable and only trip at about twice their rating.</li>
+      <li>12 V is the target. DRV8825 drivers need at least 8.2 V, so a 2S battery is too low. A 3S pack is the least that works.</li>
+      <li>Above 12 V, remove diode D1 on the board and let the Arduino run from the USB cable.</li>
+      <li>Red is +, black is −. Check polarity twice before switching on.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Drivers</h2>
+    <figure class="fig">
+      <svg class="mid" viewBox="0 0 940 320" role="img" aria-label="A driver module seen from above with the potentiometer on the side farthest from the power terminals, and the three microstep jumper settings: none is full step, MS3 only is 1/16, all three is 1/32.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<rect class="bxs" x="20" y="40" width="70" height="200" rx="6"/>
+<text class="t2" x="55" y="136" text-anchor="middle">power</text>
+<text class="t2" x="55" y="152" text-anchor="middle">terminals</text>
+<rect class="bx" x="130" y="70" width="300" height="140" rx="6"/>
+<rect class="bxs" x="150" y="90" width="170" height="100" rx="4"/>
+<text class="t2" x="235" y="145" text-anchor="middle">heatsink</text>
+<circle class="bxs" cx="385" cy="130" r="24"/>
+<line class="w gnd" x1="372" y1="142" x2="398" y2="118" stroke-width="3"/>
+<text class="t2" x="385" y="186" text-anchor="middle">potentiometer</text>
+<rect class="pin" x="146" y="62" width="10" height="9"/><rect class="pin" x="146" y="209" width="10" height="9"/>
+<rect class="pin" x="180" y="62" width="10" height="9"/><rect class="pin" x="180" y="209" width="10" height="9"/>
+<rect class="pin" x="214" y="62" width="10" height="9"/><rect class="pin" x="214" y="209" width="10" height="9"/>
+<rect class="pin" x="248" y="62" width="10" height="9"/><rect class="pin" x="248" y="209" width="10" height="9"/>
+<rect class="pin" x="282" y="62" width="10" height="9"/><rect class="pin" x="282" y="209" width="10" height="9"/>
+<rect class="pin" x="316" y="62" width="10" height="9"/><rect class="pin" x="316" y="209" width="10" height="9"/>
+<rect class="pin" x="350" y="62" width="10" height="9"/><rect class="pin" x="350" y="209" width="10" height="9"/>
+<rect class="pin" x="384" y="62" width="10" height="9"/><rect class="pin" x="384" y="209" width="10" height="9"/>
+<line class="dim" x1="92" y1="262" x2="385" y2="262" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<text class="t2" x="238" y="252" text-anchor="middle">the pot is the part farthest from the terminals</text>
+<text class="t2" x="130" y="298">Match the printed pin names: the driver's ENABLE pin goes in the socket marked EN.</text>
+
+<text class="tl" x="520" y="50">MICROSTEP JUMPERS UNDER EACH DRIVER</text>
+<text class="tm" x="533" y="78" text-anchor="middle">MS1</text>
+<text class="tm" x="569" y="78" text-anchor="middle">MS2</text>
+<text class="tm" x="605" y="78" text-anchor="middle">MS3</text>
+<rect class="je" x="520" y="91" width="26" height="26" rx="3"/><rect class="je" x="556" y="91" width="26" height="26" rx="3"/><rect class="je" x="592" y="91" width="26" height="26" rx="3"/>
+<text class="t" x="650" y="101">No jumpers</text><text class="t2" x="650" y="117">full steps</text>
+<rect class="hl" x="506" y="132" width="410" height="64" rx="8"/>
+<rect class="je" x="520" y="151" width="26" height="26" rx="3"/><rect class="je" x="556" y="151" width="26" height="26" rx="3"/><rect class="jf" x="592" y="151" width="26" height="26" rx="3"/>
+<text class="t" x="650" y="161">MS3 only</text><text class="t2" x="650" y="177">1/16, 3200 steps per revolution</text>
+<text class="ok" x="900" y="168" text-anchor="end">use this</text>
+<rect class="jf" x="520" y="211" width="26" height="26" rx="3"/><rect class="jf" x="556" y="211" width="26" height="26" rx="3"/><rect class="jf" x="592" y="211" width="26" height="26" rx="3"/>
+<text class="t" x="650" y="221">All three</text><text class="t2" x="650" y="237">1/32, 6400 steps per revolution</text>
+</svg>
+    </figure>
+    <ul>
+      <li>Fit a heatsink on each DRV8825 and plug them into the X, Y, Z and E0 sockets. Leave E1 empty.</li>
+      <li>With the power terminals on the left, the potentiometer is on the right, farthest from the terminals. Also match the printed pin names, because clone drivers differ.</li>
+      <li>The app's default of 80 steps/mm assumes 1/16 microstepping and 40 mm of travel per motor revolution. Enter your real value in Settings.</li>
+      <li>Set the current with a multimeter on the potentiometer: current = 2 × Vref. Aim for 70 to 80 percent of the motor's rating. The firmware starts with the motors off, so this is safe with the supply on.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Motors</h2>
+    <figure class="fig">
+      <svg class="mid" viewBox="0 0 940 290" role="img" aria-label="A stepper motor has two coils, A and B, each with two wires. Coil A goes to the first two pins of the RAMPS motor header and coil B to the last two pins.">
+<rect class="bx" x="40" y="30" width="220" height="230" rx="14"/>
+<text class="t" x="150" y="54" text-anchor="middle">Stepper motor</text>
+<path class="w ma" d="M140,80 q-14,7.5 0,15 t0,15 t0,15 t0,15" stroke-width="2.5"/>
+<path class="w mb" d="M140,170 q-14,7.5 0,15 t0,15 t0,15 t0,15" stroke-width="2.5"/>
+<text class="t2" x="62" y="114">coil A</text>
+<text class="t2" x="62" y="204">coil B</text>
+<polyline class="w ma" points="140,80 260,80 360,80 440,95 593,95"/>
+<polyline class="w ma" points="140,140 260,140 360,140 440,125 593,125"/>
+<polyline class="w mb" points="140,170 260,170 360,170 440,155 593,155"/>
+<polyline class="w mb" points="140,230 260,230 360,230 440,185 593,185"/>
+<text class="tm" x="600" y="58" text-anchor="middle">motor header</text>
+<rect class="bx" x="560" y="70" width="80" height="140" rx="6"/>
+<circle class="scr" cx="600" cy="95" r="7"/><circle class="scr" cx="600" cy="125" r="7"/><circle class="scr" cx="600" cy="155" r="7"/><circle class="scr" cx="600" cy="185" r="7"/>
+<text class="tm" x="574" y="99">1</text><text class="tm" x="574" y="129">2</text><text class="tm" x="574" y="159">3</text><text class="tm" x="574" y="189">4</text>
+<path class="brk" d="M652,89 h8 v42 h-8"/>
+<text class="t" x="674" y="106">first two pins</text><text class="t2" x="674" y="124">coil A</text>
+<path class="brk" d="M652,149 h8 v42 h-8"/>
+<text class="t" x="674" y="166">last two pins</text><text class="t2" x="674" y="184">coil B</text>
+</svg>
+    </figure>
+    <ol>
+      <li>Find the two coils with a multimeter on continuity. Two wires of the same coil beep. Do not go by wire color.</li>
+      <li>Connect one coil to the first two pins of the motor header and the other coil to the last two pins.</li>
+      <li>If the motor only vibrates, swap the two middle wires. If it turns the wrong way, tick Invert for it in the app.</li>
+    </ol>
+    <p><strong>Never plug or unplug a motor while the board is powered.</strong> That can destroy the driver. The Z socket has two motor headers in parallel; use only one of them.</p>
+  </section>
+
+  <section>
+    <h2>Endstop switches</h2>
+    <figure class="fig">
+      <svg class="mid" viewBox="0 0 940 300" role="img" aria-label="A microswitch has terminals COM, NO and NC. NC goes to the S pin of the RAMPS endstop header and COM to the minus pin. The plus pin stays empty.">
+<rect class="bx" x="60" y="60" width="200" height="150" rx="8"/>
+<path class="w gnd" d="M80,60 L240,36" stroke-width="2.5"/><circle class="bxs" cx="244" cy="35" r="6"/>
+<text class="t" x="130" y="138" text-anchor="middle">Microswitch</text>
+<text class="t2" x="130" y="158" text-anchor="middle">terminal names</text>
+<text class="t2" x="130" y="173" text-anchor="middle">are printed on it</text>
+<rect class="tab" x="260" y="92" width="26" height="16" rx="2"/><rect class="tab" x="260" y="122" width="26" height="16" rx="2"/><rect class="tab" x="260" y="152" width="26" height="16" rx="2"/>
+<text class="tm" x="252" y="104" text-anchor="end">NC</text>
+<text class="tm" x="252" y="134" text-anchor="end">NO</text>
+<text class="tm" x="252" y="164" text-anchor="end">COM</text>
+<text class="t2" x="296" y="134">unused</text>
+<polyline class="w sig" points="286,100 543,100"/>
+<polyline class="w gnd" points="286,160 400,160 430,150 543,150"/>
+<text class="tm" x="550" y="58" text-anchor="middle">3-pin header</text>
+<rect class="bx" x="525" y="70" width="50" height="160" rx="6"/>
+<circle class="fsig" cx="550" cy="100" r="7"/>
+<circle class="fgnd" cx="550" cy="150" r="7"/>
+<circle class="spos" cx="550" cy="200" r="7"/>
+<line class="xbad" x1="540" y1="190" x2="560" y2="210"/><line class="xbad" x1="560" y1="190" x2="540" y2="210"/>
+<text class="t" x="592" y="104">S  signal</text>
+<text class="t" x="592" y="154">−  ground</text>
+<text class="t bad" x="592" y="204">+  5 V, leave empty</text>
+<text class="t2" x="60" y="262">NC means normally closed: the circuit is closed until the carriage presses the switch.</text>
+<text class="t2" x="60" y="282">Pin order S, −, + follows the RepRap wiki. Confirm the − pin with a multimeter against the supply's negative.</text>
+</svg>
+    </figure>
+    <figure class="fig">
+      <svg class="mid" viewBox="0 0 940 420" role="img" aria-label="Side view of one tower. The vertical switch sits at the bottom end of the vertical rod, the horizontal switch at the back end of the horizontal rod. The hot wire runs from the vertical carriage to the other tower.">
+<text class="tl" x="40" y="28">SIDE VIEW OF ONE TOWER · THE OTHER TOWER IS BUILT THE SAME</text>
+<rect class="bxs" x="120" y="340" width="520" height="14" rx="3"/>
+<rect class="bx" x="276" y="318" width="60" height="22" rx="3"/>
+<rect class="bxs" x="300" y="78" width="12" height="240"/>
+<rect class="bx" x="274" y="46" width="64" height="32" rx="4"/>
+<text class="t" x="352" y="62">vertical motor</text>
+<text class="t2" x="352" y="78">left: X driver · right: Z driver</text>
+<rect class="bx" x="288" y="150" width="36" height="30" rx="3"/>
+<line class="glow" x1="324" y1="165" x2="880" y2="165"/>
+<line class="w heat" x1="324" y1="165" x2="880" y2="165" stroke-width="2.5"/>
+<text class="t2" x="600" y="152" text-anchor="middle">hot wire runs to the other tower</text>
+<text class="t2" x="284" y="120" text-anchor="end">up ▲</text>
+<text class="t2" x="284" y="250" text-anchor="end">down ▼</text>
+<rect class="sw" x="324" y="262" width="26" height="18" rx="3"/>
+<text class="t" x="362" y="272">vertical switch, bottom end</text>
+<text class="t2" x="362" y="288">left: X-MIN · right: Z-MIN</text>
+<rect class="sw" x="98" y="330" width="20" height="34" rx="3"/>
+<line class="lead" x1="108" y1="322" x2="108" y2="330"/>
+<text class="t" x="40" y="300">horizontal switch, back end</text>
+<text class="t2" x="40" y="316">left: Y-MIN · right: Y-MAX</text>
+<rect class="bx" x="640" y="330" width="56" height="34" rx="4"/>
+<text class="t" x="668" y="324" text-anchor="middle">horizontal motor</text>
+<text class="t2" x="668" y="382" text-anchor="middle">left: Y driver · right: E0 driver</text>
+<text class="t2" x="190" y="386">◀ back</text>
+<text class="t2" x="440" y="386" text-anchor="middle">forward ▶</text>
+</svg>
+    </figure>
+    <ul>
+      <li>Use only two wires per switch: COM to the − pin and NC to the S pin. Never use the + (5 V) pin.</li>
+      <li>Mount the vertical switches at the bottom end of the vertical travel and the horizontal switches at the back end. The carriage should press the switch a little before the mechanical end.</li>
+      <li>A normally closed switch is fail-safe: a broken wire counts as pressed, and the firmware then refuses to move toward that switch.</li>
+      <li>Test each switch by hand. The app's Position panel shows <strong>SWITCH PRESSED</strong> under the right motor. Tick Switch in Settings only for motors that have one wired.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Hot wire</h2>
+    <figure class="fig">
+      <svg class="mid" viewBox="0 0 940 310" role="img" aria-label="The two D8 screw terminals connect with thick cable to the two ends of the hot wire, which is stretched between the two towers.">
+<rect class="bx" x="60" y="20" width="140" height="84" rx="6"/>
+<text class="t" x="130" y="42" text-anchor="middle">D8 HEATED BED</text>
+<text class="tm" x="130" y="58" text-anchor="middle">pin 8 · PWM</text>
+<circle class="scr" cx="100" cy="82" r="10"/><text class="t2" x="100" y="86" text-anchor="middle">+</text>
+<circle class="scr" cx="160" cy="82" r="10"/><text class="t2" x="160" y="86" text-anchor="middle">−</text>
+<text class="t2" x="216" y="58">fed by the 11A input</text>
+<polyline class="w heat" points="160,92 160,190 480,190" stroke-width="5"/>
+<polyline class="w heat" points="100,92 100,260 840,260 840,190 800,190" stroke-width="5"/>
+<line class="glow" x1="480" y1="190" x2="800" y2="190"/>
+<line class="w heat" x1="480" y1="190" x2="800" y2="190" stroke-width="2"/>
+<rect class="clamp" x="472" y="182" width="16" height="16" rx="2"/><rect class="clamp" x="792" y="182" width="16" height="16" rx="2"/>
+<text class="t2" x="640" y="170" text-anchor="middle">hot wire between the towers</text>
+<text class="t2" x="330" y="250" text-anchor="middle">thick cable, 16 AWG or more</text>
+<text class="t2" x="60" y="298">current = supply voltage ÷ wire resistance, for example 12 V ÷ 6 Ω = 2 A</text>
+</svg>
+    </figure>
+    <ul>
+      <li>The wire is a plain resistor, so it does not matter which cable goes to + and which to −.</li>
+      <li>Keep the current under about 8 A. The D8 output is a small MOSFET without a heatsink.</li>
+      <li>Example only: 0.3 mm nichrome is about 15 Ω per metre, so 40 cm is about 6 Ω and draws 2 A at 12 V. Check the data for your own wire.</li>
+      <li>Use a spring at one end to keep the wire tight as it expands, and keep both ends insulated from the frame. Start with the app's power slider at about 30 percent.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Fan</h2>
+    <figure class="fig">
+      <svg class="mid" viewBox="0 0 940 220" role="img" aria-label="The fan's red lead goes to the plus screw of the D9 terminal and the black lead to the minus screw.">
+<rect class="bx" x="60" y="20" width="140" height="84" rx="6"/>
+<text class="t" x="130" y="42" text-anchor="middle">D9 FAN</text>
+<text class="tm" x="130" y="58" text-anchor="middle">pin 9 · PWM</text>
+<circle class="scr pos" cx="100" cy="82" r="10"/><text class="t2" x="100" y="86" text-anchor="middle">+</text>
+<circle class="scr gnd" cx="160" cy="82" r="10"/><text class="t2" x="160" y="86" text-anchor="middle">−</text>
+<polyline class="w gnd" points="160,92 160,160 420,160 420,112 496,112"/>
+<polyline class="w pos" points="100,92 100,190 440,190 440,130 496,130"/>
+<text class="t2" x="290" y="152" text-anchor="middle">black lead to the − screw</text>
+<text class="t2" x="270" y="208" text-anchor="middle">red lead to the + screw</text>
+<circle class="bx" cx="540" cy="120" r="44"/>
+<ellipse class="blade" cx="540" cy="98" rx="11" ry="19"/>
+<ellipse class="blade" cx="540" cy="98" rx="11" ry="19" transform="rotate(90 540 120)"/>
+<ellipse class="blade" cx="540" cy="98" rx="11" ry="19" transform="rotate(180 540 120)"/>
+<ellipse class="blade" cx="540" cy="98" rx="11" ry="19" transform="rotate(270 540 120)"/>
+<circle class="bxs" cx="540" cy="120" r="6"/>
+<text class="t" x="540" y="184" text-anchor="middle">12 V fan</text>
+<text class="t2" x="540" y="200" text-anchor="middle">same voltage as the supply</text>
+</svg>
+    </figure>
+    <ul>
+      <li>Polarity matters for the fan: red lead to +, black lead to −.</li>
+      <li>The output carries the supply voltage, so use a 12 V fan on a 12 V supply. A small fan under 0.5 A is fine on this rail.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Power-on order</h2>
+    <ol>
+      <li>Check the build by eye: drivers the right way round, no loose strands, polarity right.</li>
+      <li>Leave the hot wire disconnected from D8 for the first test.</li>
+      <li>Connect USB only. Flash the sketch from the Arduino IDE.</li>
+      <li>Switch on the 12 V supply. Nothing should move or get warm.</li>
+      <li>Set Vref on each driver.</li>
+      <li>In the app, Connect, click Enable, and jog each motor 1 mm. Fix directions with Invert.</li>
+      <li>Press each switch by hand, tick Switch in Settings, then use Home all.</li>
+      <li>Try the fan from its panel.</li>
+      <li>Connect the hot wire, set a low power, run it for a few seconds clear of anything flammable, and check that STOP turns it off.</li>
+    </ol>
+    <p style="color:var(--muted);font-size:13px">Stop and unplug at the first smell, smoke or loud buzzing. More detail and a troubleshooting table are in <code>WIRING.md</code>. Sources: the <a href="https://reprap.org/wiki/RAMPS_1.4">RepRap RAMPS 1.4 wiki</a> and the <a href="https://reprap.org/mediawiki/images/0/06/RAMPS_dossier.pdf">RAMPS 1.4 assembly guide</a>. The wiki does not say which D8 to D10 terminal is + and which is −, so read the marks printed on your board.</p>
+  </section>
+</main>
+</body></html>

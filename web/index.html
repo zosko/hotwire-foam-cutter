@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Foam cutter control</title>
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --text: #1c2026; --muted: #667085;
+    --border: #d8dce3; --accent: #1f6feb; --accent-text: #ffffff;
+    --btn: #eef1f5; --btn-hover: #e1e6ed; --danger: #d92d20; --ok: #12a150;
+    --log-bg: #0f1318; --log-text: #c9d1d9; --log-tx: #7cc4ff; --log-err: #ff8a80;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12151a; --panel: #1b1f26; --text: #e6e9ee; --muted: #8b94a3;
+      --border: #2d333d; --accent: #4c8dff; --accent-text: #0b0f14;
+      --btn: #262c36; --btn-hover: #323a47; --danger: #f04438; --ok: #32d583;
+      --log-bg: #0b0e12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 13px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); }
+  button { font: inherit; color: var(--text); background: var(--btn); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--btn-hover); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .banner { background: #fff4e5; color: #7a4b00; border: 1px solid #f5c26b; border-radius: 10px; padding: 10px 14px; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .banner { background: #3a2c10; color: #f5d08a; border-color: #6b5320; } }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* Main jog pad */
+  .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; max-width: 360px; margin: 0 auto; }
+  .pad button { font-size: 18px; font-weight: 600; padding: 22px 8px; }
+  .pad .up { grid-column: 2; grid-row: 1; }
+  .pad .back { grid-column: 1; grid-row: 2; }
+  .pad .stop { grid-column: 2; grid-row: 2; background: var(--danger); color: #fff; border-color: var(--danger); }
+  .pad .fwd { grid-column: 3; grid-row: 2; }
+  .pad .down { grid-column: 2; grid-row: 3; }
+
+  .side-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 220px; }
+  .side-pad .u { grid-column: 2; } .side-pad .b { grid-column: 1; grid-row: 2; }
+  .side-pad .f { grid-column: 3; grid-row: 2; } .side-pad .d { grid-column: 2; grid-row: 3; }
+
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chips button.sel { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  label { color: var(--muted); font-size: 13px; }
+  input[type=number], input[type=text] { font: inherit; color: var(--text); background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; width: 100%; }
+  input[type=range] { width: 200px; }
+  .pos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; text-align: center; }
+  .pos div { background: var(--bg); border-radius: 8px; padding: 8px; }
+  .pos b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .pos span { font-size: 12px; color: var(--muted); }
+  table.cfg { width: 100%; border-collapse: collapse; }
+  table.cfg th { text-align: left; font-weight: 500; color: var(--muted); font-size: 13px; padding: 4px; }
+  table.cfg td { padding: 4px; }
+  #log { background: var(--log-bg); color: var(--log-text); border-radius: 8px; height: 180px; overflow: auto;
+    padding: 8px 10px; font: 12.5px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; }
+  #log .tx { color: var(--log-tx); } #log .err { color: var(--log-err); }
+  summary { cursor: pointer; font-weight: 600; }
+  [hidden] { display: none !important; }
+  select { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 8px; width: 100%; }
+  #designRoot label { display: grid; gap: 4px; align-content: start; }
+  #designRoot label.chk { display: flex; align-items: center; gap: 8px; }
+  #designRoot h3 { font-size: 15px; margin: 0 0 10px; }
+  .dcards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .dcard { border: 1px solid var(--border); border-radius: 10px; padding: 12px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+  .dparams, .dfile { display: grid; gap: 10px; }
+  .dgrid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dgrid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  #dv3d { width: 100%; height: 420px; display: block; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; touch-action: none; cursor: grab; }
+  .dnote { color: var(--muted); font-size: 13px; }
+  #designRoot h3.dstep { font-size: 16px; margin: 18px 0 8px; }
+  #designRoot details.dmore > summary { font-size: 14px; color: var(--muted); }
+  #designRoot details.dmore .dgrid2 { margin-top: 10px; }
+  .dissues { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+  .dissues li.bad { color: var(--danger); }
+  progress { height: 10px; }
+  @media (max-width: 760px) { .dcards, .dgrid3 { grid-template-columns: 1fr; } #dv3d { height: 320px; } }
+  .pos small { display: block; margin-top: 2px; font-size: 11px; min-height: 14px; color: var(--muted); }
+  .pos small.homed { color: var(--ok); }
+  .pos small.pressed { color: var(--danger); font-weight: 700; }
+  .wirestate { font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--btn); color: var(--muted); min-width: 92px; text-align: center; }
+  .wirestate.hot { background: var(--danger); color: #fff; }
+  button.wire-on { background: var(--danger); color: #fff; border-color: var(--danger); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Foam cutter control</h1>
+    <div class="row">
+      <span class="status"><span class="dot" id="dot"></span><span id="statusText">Disconnected</span></span>
+      <button class="primary" id="btnConnect">Connect</button>
+      <button id="btnSim">Simulator</button>
+      <button id="btnDisconnect" disabled>Disconnect</button>
+    </div>
+  </header>
+
+  <div class="banner" id="noSerial" hidden>
+    Web Serial is not available in this browser. Open this page in Chrome or Edge
+    (from a <code>file://</code> path or <code>localhost</code>). You can still try the Simulator.
+  </div>
+
+  <section class="panel">
+    <h2>Jog (both sides together)</h2>
+    <div class="pad">
+      <button class="up" data-move="up">▲ Up</button>
+      <button class="back" data-move="back">◀ Back</button>
+      <button class="stop" id="btnStop">STOP</button>
+      <button class="fwd" data-move="fwd">Forward ▶</button>
+      <button class="down" data-move="down">▼ Down</button>
+    </div>
+    <p style="text-align:center;color:var(--muted);margin:12px 0 0;font-size:13px">
+      Keys: arrows = jog, Space = stop, PageUp / PageDown = bigger / smaller step
+    </p>
+  </section>
+
+  <section class="panel">
+    <div class="row" style="justify-content:space-between;align-items:flex-start">
+      <div>
+        <h2>Step size (mm)</h2>
+        <div class="chips" id="stepChips"></div>
+      </div>
+      <div>
+        <h2>Speed: <span id="speedVal"></span> mm/s</h2>
+        <input type="range" id="speed" min="1" max="50" step="1">
+      </div>
+      <div>
+        <h2>Motors</h2>
+        <div class="row">
+          <button id="btnEnable" disabled>Enable</button>
+          <button id="btnDisable" disabled>Disable</button>
+          <button id="btnHome" disabled title="Moves every motor that has a switch to its switch, then sets zero">Home all</button>
+          <button id="btnZero" disabled>Zero position</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Hot wire</h2>
+    <div class="row">
+      <button id="btnWire" disabled>Turn wire ON</button>
+      <span class="wirestate" id="wireState">OFF</span>
+      <label for="wirePower" style="margin-left:8px">Power: <b id="wireVal"></b> %</label>
+      <input type="range" id="wirePower" min="0" max="100" step="1">
+    </div>
+    <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
+      The wire is always off at power-up and after STOP. It also switches off by itself if this page
+      stops talking to the controller for 3 seconds. Power changes made during a move apply after it ends.
+      Turning the wire off during a move stops the move too.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Fan</h2>
+    <div class="row">
+      <button id="btnFan" disabled>Turn fan ON</button>
+      <span class="wirestate" id="fanState">OFF</span>
+      <label for="fanPower" style="margin-left:8px">Speed: <b id="fanVal"></b> %</label>
+      <input type="range" id="fanPower" min="0" max="100" step="1">
+    </div>
+    <p style="color:var(--muted);margin:10px 0 0;font-size:13px">
+      Off at power-up. STOP and Disconnect leave the fan as it is.
+    </p>
+  </section>
+
+  <section class="panel">
+    <h2>Position (mm)</h2>
+    <div class="pos">
+      <div><b id="p0">0.0</b><span>Left vertical</span><small id="st0"></small></div>
+      <div><b id="p1">0.0</b><span>Left horizontal</span><small id="st1"></small></div>
+      <div><b id="p2">0.0</b><span>Right vertical</span><small id="st2"></small></div>
+      <div><b id="p3">0.0</b><span>Right horizontal</span><small id="st3"></small></div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel">
+      <h2>Left side</h2>
+      <div class="side-pad" id="padLeft"></div>
+    </section>
+    <section class="panel">
+      <h2>Right side</h2>
+      <div class="side-pad" id="padRight"></div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <details>
+      <summary>Settings (steps per mm, direction)</summary>
+      <p style="color:var(--muted);margin:10px 0">
+        Steps/mm = motor steps per revolution × microstepping ÷ mm travelled per revolution
+        (examples: 200 × 16 ÷ 40 mm per revolution = 80; with a 2 mm lead screw it is 200 × 16 ÷ 2 = 1600).
+        Tick “Invert” if a motor moves the wrong way.
+        Tick “Switch” once an endstop switch is wired for that motor (bottom for vertical, back for horizontal),
+        and enter the usable travel in mm. Then use “Home all”: after homing, moves are kept inside the travel.
+        Change the travel here when you fit longer rods.
+      </p>
+      <table class="cfg" id="cfg">
+        <tr><th>Motor</th><th>Steps / mm</th><th>Invert</th><th title="Is an endstop switch installed?">Switch</th><th>Travel (mm)</th></tr>
+      </table>
+      <div class="row" style="margin-top:10px"><button id="btnReset">Reset settings</button></div>
+    </details>
+  </section>
+
+  <section class="panel" id="designPanel">
+    <h2>Design and cut</h2>
+    <div id="designRoot"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Serial log</h2>
+    <div id="log"></div>
+    <form class="row" id="cmdForm" style="margin-top:8px;flex-wrap:nowrap">
+      <input type="text" id="cmdInput" placeholder="Manual command, e.g. PING or POS" autocomplete="off">
+      <button type="submit">Send</button>
+    </form>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ===================== Transports ===================== */
+// A transport has: open(), close(), write(str), and callback onLine(str).
+
+class SerialTransport {
+  constructor() { this.onLine = () => {}; this.onClosed = () => {}; this.needsReset = true; }
+  async open() {
+    this.port = await navigator.serial.requestPort();
+    await this.port.open({ baudRate: 115200 });
+    this.writer = this.port.writable.getWriter();
+    this.enc = new TextEncoder();
+    this.closing = false;
+    this._readLoop();
+  }
+  async _readLoop() {
+    const dec = new TextDecoder();
+    let buf = "";
+    try {
+      this.reader = this.port.readable.getReader();
+      for (;;) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) >= 0) {
+          const line = buf.slice(0, i).replace(/\r$/, "");
+          buf = buf.slice(i + 1);
+          if (line) this.onLine(line);
+        }
+      }
+    } catch (e) { /* port lost or closed */ }
+    finally {
+      try { this.reader.releaseLock(); } catch (e) {}
+      if (!this.closing) this.onClosed();
+    }
+  }
+  async write(s) { await this.writer.write(this.enc.encode(s)); }
+  async close() {
+    this.closing = true;
+    try { await this.reader.cancel(); } catch (e) {}
+    try { this.writer.releaseLock(); } catch (e) {}
+    try { await this.port.close(); } catch (e) {}
+  }
+}
+
+// Fake machine for testing the UI without hardware. Mimics the firmware protocol.
+class SimTransport {
+  constructor() {
+    this.onLine = () => {}; this.onClosed = () => {};
+    this.needsReset = false;
+    this.pos = [0, 0, 0, 0]; this.timer = null; this.inbuf = "";
+    this.wirePct = 0; this.fanPct = 0; this.lastRx = Date.now(); this.wd = null;
+    this.lim = [0, 0, 0, 0]; this.homed = 0;
+    this.ends = 0;   // bitmask of pressed switches: set from the console with  SIMEND <mask>
+  }
+  async open() {
+    // Same watchdog as the firmware: wire off if the host is silent for 3 s.
+    this.wd = setInterval(() => {
+      if (this.wirePct > 0 && Date.now() - this.lastRx > 3000) {
+        this.wirePct = 0; this.reply("wire off: host silent (watchdog)");
+      }
+    }, 500);
+  }
+  async close() { clearTimeout(this.timer); clearInterval(this.wd); }
+  reply(s) { setTimeout(() => this.onLine(s), 5); }
+  async write(s) {
+    this.lastRx = Date.now();
+    for (const ch of s) {
+      if (ch === ".") continue;
+      if (ch === "!") {
+        this.wirePct = 0;
+        if (this.timer) { clearTimeout(this.timer); this.timer = null; this.reply("err stopped"); }
+        else this.reply("ok stopped");
+      } else if (ch === "\n") { const l = this.inbuf.trim(); this.inbuf = ""; if (l) this.handle(l); }
+      else this.inbuf += ch;
+    }
+  }
+  handle(line) {
+    const t = line.split(/\s+/); const c = t[0].toUpperCase();
+    if (c === "PING") this.reply("ok foamcutter v4 (simulator)");
+    else if (c === "EN") this.reply("ok");
+    else if (c === "ZERO") { this.pos = [0, 0, 0, 0]; this.homed = 0; this.reply("ok"); }
+    else if (c === "POS") this.reply("ok pos " + this.pos.join(" ") + " " + this.homed + " " + this.ends);
+    else if (c === "SIMEND") { this.ends = parseInt(t[1], 10) || 0; this.reply("ok"); }   // simulator only
+    else if (c === "LIMIT") {
+      const l = t.slice(1, 5).map(Number);
+      if (l.length < 4 || l.some(isNaN)) return this.reply("err usage: LIMIT l0 l1 l2 l3");
+      this.lim = l; l.forEach((v, i) => { if (v === 0) this.homed &= ~(1 << i); });
+      this.reply("ok");
+    }
+    else if (c === "HOME") {
+      const b = t.slice(1, 5).map(Number);
+      if (b.length < 4 || b.some(isNaN)) return this.reply("err usage: HOME b0 b1 b2 b3 F<fast> S<slow>");
+      for (let i = 0; i < 4; i++) if (b[i] > 0 && this.lim[i] === 0) return this.reply("err no switch configured (LIMIT), motor " + i);
+      this.timer = setTimeout(() => {
+        this.timer = null;
+        b.forEach((v, i) => { if (v > 0) { this.pos[i] = 0; this.homed |= 1 << i; } });
+        this.reply("ok homed");
+      }, 600);
+    }
+    else if (c === "FAN") {
+      if (t[1] !== undefined) {
+        const p = Number(t[1]);
+        if (!/^\d+$/.test(t[1]) || p > 100) return this.reply("err usage: FAN 0-100");
+        this.fanPct = p;
+      }
+      this.reply("ok fan " + this.fanPct);
+    }
+    else if (c === "WIRE") {
+      if (t[1] !== undefined) {
+        const p = Number(t[1]);
+        if (!/^\d+$/.test(t[1]) || p > 100) return this.reply("err usage: WIRE 0-100");
+        this.wirePct = p;
+      }
+      this.reply("ok wire " + this.wirePct);
+    }
+    else if (c === "MOVE") {
+      const s = t.slice(1, 5).map(Number); const feed = parseInt((t[5] || "F1").slice(1), 10) || 1;
+      if (s.length < 4 || s.some(isNaN)) return this.reply("err usage: MOVE lv lh rv rh F<sps>");
+      for (let i = 0; i < 4; i++) {          // same rules as the firmware
+        const L = this.lim[i]; if (!L) continue;
+        const toward = L > 0 ? s[i] < 0 : s[i] > 0;
+        if (toward && (this.ends & (1 << i))) return this.reply("err refused: switch pressed, motor " + i);
+        if (this.homed & (1 << i)) {
+          const target = this.pos[i] + s[i], lo = L > 0 ? 0 : L, hi = L > 0 ? L : 0;
+          if (target < lo || target > hi) return this.reply("err limit, motor " + i);
+        }
+      }
+      const total = Math.max(...s.map(Math.abs));
+      this.timer = setTimeout(() => {
+        this.timer = null; this.pos = this.pos.map((p, i) => p + s[i]); this.reply("ok");
+      }, Math.min(total / feed * 1000, 60000));
+    } else this.reply("err unknown command");
+  }
+}
+
+/* ===================== Machine (protocol layer) ===================== */
+// Later features (G-code, shapes, tapers) should be built on top of this class.
+class Machine {
+  constructor(log) {
+    this.log = log; this.t = null; this.pending = null; this.chain = Promise.resolve(); this.gen = 0;
+    this.connected = false; this.onDisconnect = () => {};
+    this.hb = null; this.onWire = () => {};   // onWire(percent): firmware reported wire power
+    this.onFan = () => {};                    // onFan(percent): firmware reported fan speed
+  }
+  async connect(transport) {
+    this.t = transport;
+    transport.onLine = (l) => this._line(l);
+    transport.onClosed = () => { this._lost(); };
+    await transport.open();
+    this.connected = true;
+    if (transport.needsReset) await new Promise(r => setTimeout(r, 2200)); // Mega resets when port opens
+    let info = null;
+    for (let i = 0; i < 5 && !info; i++) {
+      const r = await this.send("PING", 1000);
+      if (r.ok) info = r.text;
+    }
+    if (!info) { await this.disconnect(); throw new Error("No reply from controller. Is the firmware flashed?"); }
+    // Heartbeat: the firmware turns the hot wire off if it hears nothing for 3 s.
+    this.hb = setInterval(() => { if (this.t) this.t.write(".").catch(() => {}); }, 1000);
+    this.onWire(0); this.onFan(0);   // the Mega resets on connect: wire and fan start off
+    return info;
+  }
+  async disconnect() {
+    clearInterval(this.hb); this.hb = null;
+    if (this.connected && this.t) { try { await this.t.write("!"); } catch (e) {} }  // wire off + stop
+    this.onWire(0);
+    this.connected = false; this.gen++;
+    if (this.pending) { this.pending.resolve({ ok: false, text: "disconnected" }); this.pending = null; }
+    if (this.t) { await this.t.close(); this.t = null; }
+  }
+  _lost() {
+    if (!this.connected) return;
+    clearInterval(this.hb); this.hb = null;
+    this.connected = false; this.t = null; this.onWire(0); this.onDisconnect();
+  }
+  _line(l) {
+    const fn = l.match(/^ok fan (\d+)/i);
+    if (fn) this.onFan(+fn[1]);
+    const w = l.match(/^ok wire (\d+)/i);
+    if (w) this.onWire(+w[1]);
+    else if (/stopped|watchdog|wire off/i.test(l)) this.onWire(0);   // firmware switched the wire off
+    const isReply = /^(ok|err)\b/i.test(l);
+    this.log(isReply && /^err/i.test(l) ? "err" : "rx", l);
+    if (isReply && this.pending) {
+      const p = this.pending; this.pending = null; clearTimeout(p.timer);
+      p.resolve({ ok: /^ok/i.test(l), text: l });
+    }
+  }
+  // Commands are sent one at a time; the firmware needs a reply before the next command.
+  send(cmd, timeoutMs = 120000) {
+    const gen = this.gen;
+    const job = this.chain.then(() => new Promise(resolve => {
+      if (gen !== this.gen || !this.t) return resolve({ ok: false, text: "cancelled" });
+      const timer = setTimeout(() => { this.pending = null; resolve({ ok: false, text: "timeout" }); }, timeoutMs);
+      this.pending = { resolve, timer, cmd };
+      this.log("tx", cmd);
+      this.t.write(cmd + "\n").catch(e => { clearTimeout(timer); this.pending = null; resolve({ ok: false, text: String(e) }); });
+    }));
+    this.chain = job.catch(() => {});
+    return job;
+  }
+  // Immediate stop: bypasses the queue, drops everything queued.
+  async stop() {
+    this.gen++;
+    this.onWire(0);   // the firmware switches the hot wire off on every stop
+    if (this.t) { this.log("tx", "! (stop)"); try { await this.t.write("!"); } catch (e) {} }
+  }
+  // Hot wire power in percent, 0 = off. Queued like other commands: while a move runs it waits for it
+  // to finish. To kill the wire immediately during a move use stop().
+  // Fan speed in percent, 0 = off. STOP and Disconnect do not touch the fan.
+  async fan(pct) { return this.send(`FAN ${Math.max(0, Math.min(100, Math.round(pct)))}`, 3000); }
+  async wire(pct) { return this.send(`WIRE ${Math.max(0, Math.min(100, Math.round(pct)))}`, 3000); }
+  async move(steps, feedSps) { return this.send(`MOVE ${steps.join(" ")} F${Math.max(1, Math.round(feedSps))}`); }
+  // -> { steps: [lv, lh, rv, rh], homed: bitmask, ends: bitmask of pressed switches } or null
+  async pos() {
+    const r = await this.send("POS", 3000);
+    const m = r.ok && r.text.match(/pos\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)(?:\s+(\d+)\s+(\d+))?/i);
+    return m ? { steps: m.slice(1, 5).map(Number), homed: +(m[5] || 0), ends: +(m[6] || 0) } : null;
+  }
+  // limits: signed travel in steps per motor (0 = no switch). See firmware LIMIT.
+  limit(limits) { return this.send(`LIMIT ${limits.join(" ")}`, 3000); }
+  // back: back-off steps per motor, > 0 selects the motor for homing.
+  home(back, fastSps, slowSps) {
+    return this.send(`HOME ${back.join(" ")} F${Math.max(1, Math.round(fastSps))} S${Math.max(1, Math.round(slowSps))}`, 300000);
+  }
+}
+
+/* ===================== Settings ===================== */
+const MOTOR_NAMES = ["Left vertical", "Left horizontal", "Right vertical", "Right horizontal"];
+const DEFAULTS = { spm: [80, 80, 80, 80], invert: [false, false, false, false], step: 1, speed: 10, wire: 30, fan: 100,
+  sw: [false, false, false, false],     // is an endstop switch installed for this motor?
+  travel: [100, 200, 100, 200] };       // usable travel in mm: vertical 100, horizontal 200
+const STEP_SIZES = [0.1, 1, 10, 50];
+let S = JSON.parse(JSON.stringify(DEFAULTS));
+try {
+  const saved = JSON.parse(localStorage.getItem("foamcutter.settings") || "null");
+  if (saved) S = Object.assign(S, saved);
+} catch (e) {}
+function save() { try { localStorage.setItem("foamcutter.settings", JSON.stringify(S)); } catch (e) {} }
+
+/* ===================== UI ===================== */
+const $ = (id) => document.getElementById(id);
+const logEl = $("log");
+function log(kind, text) {
+  const d = document.createElement("div");
+  d.className = kind === "tx" ? "tx" : kind === "err" ? "err" : "";
+  d.textContent = (kind === "tx" ? "> " : "< ") + text;
+  logEl.appendChild(d);
+  while (logEl.childElementCount > 500) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+const machine = new Machine(log);
+
+function setConnected(on, label) {
+  $("dot").classList.toggle("on", on);
+  $("statusText").textContent = on ? "Connected" + (label ? ": " + label : "") : "Disconnected";
+  $("btnConnect").disabled = on; $("btnSim").disabled = on; $("btnDisconnect").disabled = !on;
+  for (const id of ["btnEnable", "btnDisable", "btnZero", "btnWire", "btnHome", "btnFan"]) $(id).disabled = !on;
+  if (!on) { state = { steps: [0, 0, 0, 0], homed: 0, ends: 0 }; showState(); }
+  document.querySelectorAll("[data-move],[data-side]").forEach(b => b.disabled = !on);
+}
+
+async function connectWith(transport, label) {
+  $("statusText").textContent = "Connecting...";
+  try {
+    const info = await machine.connect(transport);
+    setConnected(true, label || info);
+    await sendLimits();
+    refreshPos();
+  } catch (e) {
+    if (e && e.name === "NotFoundError") { setConnected(false); return; } // user closed port picker
+    log("err", "Connect failed: " + (e && e.message || e));
+    setConnected(false);
+  }
+}
+machine.onDisconnect = () => { log("err", "Connection lost"); setConnected(false); };
+
+$("btnConnect").onclick = () => connectWith(new SerialTransport());
+$("btnSim").onclick = () => connectWith(new SimTransport(), "simulator");
+$("btnDisconnect").onclick = async () => { await machine.disconnect(); setConnected(false); };
+if (!("serial" in navigator)) { $("noSerial").hidden = false; $("btnConnect").disabled = true; }
+
+// mm -> signed steps for a motor. dir: +1 = up/forward, -1 = down/back
+function mmToSteps(motor, mm) {
+  return Math.round(mm * S.spm[motor] * (S.invert[motor] ? -1 : 1));
+}
+async function jog(motors, dir, axis) {
+  // motors: indexes to move. axis: "v" or "h" (only used for the label)
+  // Once homed, keep every motor inside its travel. Both sides get the same shortened distance,
+  // so a vertical move stays level when one side is closer to its end.
+  let dist = S.step;
+  for (const m of motors) {
+    if (!S.sw[m] || !(state.homed & (1 << m))) continue;
+    const sgn = S.invert[m] ? -1 : 1;
+    const pos = state.steps[m] * sgn;                       // logical position in steps
+    const total = Math.round(S.travel[m] * S.spm[m]);
+    const room = dir > 0 ? total - pos : pos;               // steps left in this direction
+    dist = Math.min(dist, Math.max(0, room) / S.spm[m]);
+  }
+  if (dist < 0.5 / Math.max(...S.spm)) { log("err", "At the end of travel, move blocked"); return; }
+  if (dist < S.step) log("rx", `Move shortened to ${dist.toFixed(2)} mm (end of travel)`);
+  const steps = [0, 0, 0, 0];
+  for (const m of motors) steps[m] = mmToSteps(m, dir * dist);
+  const lead = Math.max(...motors.map(m => Math.abs(steps[m])));
+  if (lead === 0) return;
+  const leadMotor = motors.reduce((a, b) => Math.abs(steps[a]) >= Math.abs(steps[b]) ? a : b);
+  const feed = S.speed * S.spm[leadMotor];
+  // Update the known position right away, so a quick second click is clamped against where this
+  // move will end. refreshPos() below replaces it with the real value from the controller.
+  steps.forEach((s, i) => { state.steps[i] += s; });
+  const r = await machine.move(steps, feed);
+  if (!r.ok && r.text !== "cancelled") log("err", "Move failed: " + r.text);
+  await refreshPos();
+}
+const MOVES = {
+  up:   () => jog([0, 2], +1), down: () => jog([0, 2], -1),
+  fwd:  () => jog([1, 3], +1), back: () => jog([1, 3], -1),
+};
+document.querySelectorAll("[data-move]").forEach(b => b.onclick = () => MOVES[b.dataset.move]());
+
+// Per-side pads
+function buildSide(el, v, h) {
+  const defs = [["u", "▲", [v], +1], ["b", "◀", [h], -1], ["f", "▶", [h], +1], ["d", "▼", [v], -1]];
+  for (const [cls, label, motors, dir] of defs) {
+    const b = document.createElement("button");
+    b.className = cls; b.textContent = label; b.dataset.side = "1";
+    b.title = (dir > 0 ? (cls === "u" ? "Up" : "Forward") : (cls === "d" ? "Down" : "Back"));
+    b.onclick = () => jog(motors, dir);
+    el.appendChild(b);
+  }
+}
+buildSide($("padLeft"), 0, 1);
+buildSide($("padRight"), 2, 3);
+
+// Step chips
+const chips = $("stepChips");
+function renderChips() {
+  chips.innerHTML = "";
+  for (const s of STEP_SIZES) {
+    const b = document.createElement("button");
+    b.textContent = s; b.className = s === S.step ? "sel" : "";
+    b.onclick = () => { S.step = s; save(); renderChips(); };
+    chips.appendChild(b);
+  }
+}
+renderChips();
+
+// Speed
+$("speed").value = S.speed; $("speedVal").textContent = S.speed;
+$("speed").oninput = (e) => { S.speed = +e.target.value; $("speedVal").textContent = S.speed; save(); };
+
+// Hot wire
+let wireOn = false;
+function showWire(pct) {
+  wireOn = pct > 0;
+  $("wireState").textContent = wireOn ? "HOT " + pct + "%" : "OFF";
+  $("wireState").classList.toggle("hot", wireOn);
+  $("btnWire").textContent = wireOn ? "Turn wire OFF" : "Turn wire ON";
+  $("btnWire").classList.toggle("wire-on", wireOn);
+}
+machine.onWire = showWire;
+$("wirePower").value = S.wire; $("wireVal").textContent = S.wire;
+let wireTimer = null;
+$("wirePower").oninput = (e) => {
+  S.wire = +e.target.value; $("wireVal").textContent = S.wire; save();
+  if (wireOn && machine.connected) {           // live adjust while the wire is on
+    clearTimeout(wireTimer);
+    wireTimer = setTimeout(() => machine.wire(S.wire), 150);
+  }
+};
+$("btnWire").onclick = async () => {
+  if (!machine.connected) return;
+  if (wireOn) {
+    // A queued command would wait for a running move, so stop it instead: that kills the wire at once.
+    if (machine.pending && /^MOVE/i.test(machine.pending.cmd)) machine.stop();
+    else await machine.wire(0);
+  } else if (S.wire > 0) {
+    await machine.wire(S.wire);
+  }
+};
+
+// Fan
+let fanOn = false;
+function showFan(pct) {
+  fanOn = pct > 0;
+  $("fanState").textContent = fanOn ? "ON " + pct + "%" : "OFF";
+  $("fanState").classList.toggle("hot", fanOn);
+  $("btnFan").textContent = fanOn ? "Turn fan OFF" : "Turn fan ON";
+}
+machine.onFan = showFan;
+$("fanPower").value = S.fan; $("fanVal").textContent = S.fan;
+let fanTimer = null;
+$("fanPower").oninput = (e) => {
+  S.fan = +e.target.value; $("fanVal").textContent = S.fan; save();
+  if (fanOn && machine.connected) {            // live adjust while the fan is on
+    clearTimeout(fanTimer);
+    fanTimer = setTimeout(() => machine.fan(S.fan), 150);
+  }
+};
+$("btnFan").onclick = async () => {
+  if (!machine.connected) return;
+  if (fanOn) await machine.fan(0);
+  else if (S.fan > 0) await machine.fan(S.fan);
+};
+
+// Stop / enable / zero
+$("btnStop").onclick = () => machine.stop();
+$("btnEnable").onclick = () => machine.send("EN 1", 3000);
+$("btnDisable").onclick = () => machine.send("EN 0", 3000);
+$("btnZero").onclick = async () => { await machine.send("ZERO", 3000); refreshPos(); };
+
+// Position readout
+let state = { steps: [0, 0, 0, 0], homed: 0, ends: 0 };   // last POS from the controller
+function showState() {
+  state.steps.forEach((steps, i) => {
+    $("p" + i).textContent = (steps / S.spm[i] * (S.invert[i] ? -1 : 1)).toFixed(2);
+    const el = $("st" + i);
+    if (!S.sw[i]) { el.textContent = ""; el.className = ""; }
+    else if (state.ends & (1 << i)) { el.textContent = "SWITCH PRESSED"; el.className = "pressed"; }
+    else if (state.homed & (1 << i)) { el.textContent = "homed"; el.className = "homed"; }
+    else { el.textContent = "not homed"; el.className = ""; }
+  });
+}
+async function refreshPos() {
+  if (!machine.connected) return;
+  const p = await machine.pos();
+  if (!p) return;
+  state = p;
+  showState();
+}
+// Check the switches / position about once a second while the machine is idle
+setInterval(() => { if (machine.connected && !machine.pending && !window.cutRunning) refreshPos(); }, 1000);
+
+// Travel limits for the controller: signed steps per motor, 0 = no switch.
+// The sign tells the firmware on which side the switch is (down / back = toward the switch).
+async function sendLimits() {
+  if (!machine.connected) return;
+  const lim = S.sw.map((has, i) => has ? Math.round(S.travel[i] * S.spm[i]) * (S.invert[i] ? -1 : 1) : 0);
+  await machine.limit(lim);
+}
+const HOME_FAST = 8, HOME_SLOW = 2, HOME_BACKOFF_MM = 3;   // mm/s, mm/s, mm
+async function homeAll() {
+  const motors = [0, 1, 2, 3].filter(i => S.sw[i]);
+  if (!motors.length) { log("err", "No switches enabled. Tick “Switch” for each motor in Settings."); return; }
+  if (wireOn) await machine.wire(0);                 // never home with a hot wire
+  await sendLimits();
+  const back = [0, 0, 0, 0];
+  for (const m of motors) back[m] = Math.max(1, Math.round(HOME_BACKOFF_MM * S.spm[m]));
+  const minSpm = Math.min(...motors.map(m => S.spm[m]));
+  $("btnHome").disabled = true;
+  const r = await machine.home(back, HOME_FAST * minSpm, HOME_SLOW * minSpm);
+  $("btnHome").disabled = !machine.connected;
+  if (!r.ok && r.text !== "cancelled") log("err", "Homing failed: " + r.text);
+  await refreshPos();
+}
+$("btnHome").onclick = homeAll;
+function warnRehome() { if (state.homed) log("err", "Settings changed: press Home all again before relying on the limits"); }
+
+// Settings table
+function renderCfg() {
+  const t = $("cfg");
+  while (t.rows.length > 1) t.deleteRow(1);
+  MOTOR_NAMES.forEach((name, i) => {
+    const r = t.insertRow();
+    r.insertCell().textContent = name;
+    const sc = r.insertCell(); const inp = document.createElement("input");
+    inp.type = "number"; inp.min = "0.01"; inp.step = "any"; inp.value = S.spm[i];
+    inp.onchange = () => { const v = parseFloat(inp.value); if (v > 0) { S.spm[i] = v; save(); sendLimits(); warnRehome(); showState(); } else inp.value = S.spm[i]; };
+    sc.appendChild(inp);
+    const ic = r.insertCell(); const cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = S.invert[i];
+    cb.onchange = () => { S.invert[i] = cb.checked; save(); sendLimits(); warnRehome(); showState(); };
+    ic.appendChild(cb);
+    const swc = r.insertCell(); const sw = document.createElement("input");
+    sw.type = "checkbox"; sw.checked = S.sw[i];
+    sw.onchange = () => { S.sw[i] = sw.checked; save(); sendLimits(); refreshPos(); showState(); };
+    swc.appendChild(sw);
+    const tc = r.insertCell(); const tr = document.createElement("input");
+    tr.type = "number"; tr.min = "1"; tr.step = "any"; tr.value = S.travel[i];
+    tr.onchange = () => { const v = parseFloat(tr.value); if (v > 0) { S.travel[i] = v; save(); sendLimits(); } else tr.value = S.travel[i]; };
+    tc.appendChild(tr);
+  });
+}
+renderCfg();
+$("btnReset").onclick = () => { S = JSON.parse(JSON.stringify(DEFAULTS)); save(); renderCfg(); renderChips();
+  $("speed").value = S.speed; $("speedVal").textContent = S.speed;
+  $("wirePower").value = S.wire; $("wireVal").textContent = S.wire;
+  $("fanPower").value = S.fan; $("fanVal").textContent = S.fan; sendLimits(); showState(); };
+
+// Manual command
+$("cmdForm").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("cmdInput").value.trim(); if (!v) return;
+  $("cmdInput").value = "";
+  if (v === "!") machine.stop(); else machine.send(v, 120000);
+};
+
+// Keyboard
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target.tagName || "").toLowerCase();
+  if (tag === "input" || tag === "textarea") return;
+  const map = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "back", ArrowRight: "fwd" };
+  if (e.key === " ") { e.preventDefault(); machine.stop(); }
+  else if (map[e.key]) { e.preventDefault(); if (machine.connected && !e.repeat) MOVES[map[e.key]](); }
+  else if (e.key === "PageUp" || e.key === "PageDown") {
+    e.preventDefault();
+    const i = STEP_SIZES.indexOf(S.step) + (e.key === "PageUp" ? 1 : -1);
+    if (i >= 0 && i < STEP_SIZES.length) { S.step = STEP_SIZES[i]; save(); renderChips(); }
+  }
+});
+
+setConnected(false);
+</script>
+<script src="design.js"></script>
+</body>
+</html>
