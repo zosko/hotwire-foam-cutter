@@ -124,6 +124,30 @@ Wait for a reply before sending the next command. The app does this for you.
 - Set Vref on each driver with a multimeter, motors off. DRV8825 current is about 2 × Vref. Aim for 70 to 80 % of the motor's rated current. Lower Vref means less hum and heat.
 - The firmware switches the motors off after 30 s without a move (`IDLE_TIMEOUT_MS` at the top of the sketch, 0 turns this off). They turn back on with the next move. With the motors off there is no holding torque, so a vertical axis that back-drives could sag, and the position is only valid if nothing is moved by hand.
 
+## CNC Machine shopping list
+
+Shopping Cart
+
+- 4x NEMA11
+- 1x RAMPS 1.4
+- 1x Arduino 2560
+- 4x DRV8825 
+- 4x Linear Bearing LM6UU
+- 4x T8 Lead Screw 2mm including nut
+- 4x Stepper Motor Coupler D19x25mm
+- 4x Ball Bearing MR85RS(8x5mm) / MR84ZZ(8x3mm)¨
+- 4x 4pol Dupont Cable
+- 2x Linear Guide Size: MGN12H 500mm or the size you like (X-Size)
+- 16x M2.5X10 or M2.5X6 to mount NEMA11
+- 16x M3x12
+- Washers for M3 and M2.5 
+- 1x NiCr Wire to cut Styro
+- 1x Retractable Pull Key Ring –> to span NiCr Wire
+- 4x Steel Round 6mm size depends on your Y-size
+- 1x Wooden Plate to mount the hole stuff
+- 10 x M3 Screws to mount Linear Guide to Wood plate –> Size is your choice
+- 10 x M3 Stainless Steel Flat Head Threaded Rivet Insert Nutsert Cap Rivet Nut
+
 ## Notes
 
 - Max speed is capped at 6000 steps/s in the firmware (`MAX_FEED_SPS`).
