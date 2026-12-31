@@ -3,8 +3,10 @@
 Browser control for a hot-wire foam cutter: Arduino Mega + RAMPS 1.4, four independent stepper drivers.
 
 ```
-firmware/foamcutter/foamcutter.ino   Arduino sketch
-web/index.html                       Control app (open in Chrome or Edge)
+firmware/firmware.ino   Arduino sketch
+web/index.html          Control app (open in Chrome or Edge)
+images/                 Images of CNC machine
+stl/                    Files for CNC Machine
 ```
 
 ## Motor mapping
